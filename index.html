@@ -5038,13 +5038,10 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
       document.getElementById('nav-historial').style.display = 'block';
 
       // Sincronizar desde Supabase
-      let currentUserId = 'anonimo';
-      const sesionRaw = localStorage.getItem('precioSmarttSesion');
-      if (sesionRaw) {
-        try {
-          const s = JSON.parse(sesionRaw);
-          if (s && s.email) currentUserId = s.email;
-        } catch(e) {}
+      let currentUserId = localStorage.getItem('precioSmartt_uuid');
+      if (!currentUserId) {
+        currentUserId = crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-0000-0000-000000000000';
+        localStorage.setItem('precioSmartt_uuid', currentUserId);
       }
 
       if (window.supabase) {
@@ -5238,13 +5235,10 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
       localStorage.setItem('precioSmarttHistorialCostos', JSON.stringify(historial));
 
       // Guardar en Supabase también
-      let currentUserId = 'anonimo';
-      const sesionRaw = localStorage.getItem('precioSmarttSesion');
-      if (sesionRaw) {
-        try {
-          const s = JSON.parse(sesionRaw);
-          if (s && s.email) currentUserId = s.email;
-        } catch(e) {}
+      let currentUserId = localStorage.getItem('precioSmartt_uuid');
+      if (!currentUserId) {
+        currentUserId = crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-0000-0000-000000000000';
+        localStorage.setItem('precioSmartt_uuid', currentUserId);
       }
       
       guardarCalculoSupabase(currentUserId, nombre, costoLote, ventaPorUnidad, margen, iva).then(res => {
