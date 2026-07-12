@@ -44,6 +44,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" />
   <!-- Librería SheetJS para exportación Excel (.xlsx) con fórmulas -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Librería Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     *,
     *::before,
@@ -4365,6 +4367,96 @@
   <footer>© 2026 Precio Smart · Hecho para emprendedores bolivianos</footer>
 
   <script>
+    // ==========================================
+    // INTEGRACIÓN SUPABASE
+    // ==========================================
+    const SUPABASE_URL = 'https://cwxdhlsrdkqsrnezhfhz.supabase.co';
+    const SUPABASE_PUBLIC_KEY = 'sb_publishable_cq60SDx1WzOkWPWlWZSbDQ_lt8kM6DX';
+
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY) : null;
+
+    // 1. Registrar usuario
+    async function registrarUsuarioSupabase(email, password, nombre, plan = 'Free') {
+      if (!supabaseClient) return { error: 'Supabase no inicializado' };
+      const { data, error } = await supabaseClient.auth.signUp({
+        email: email,
+        password: password
+      });
+
+      if (error) {
+        console.error("Error en registro:", error);
+        return { error };
+      }
+
+      // Guardar en tabla perfiles si el registro fue exitoso
+      if (data.user) {
+        await guardarPerfilSupabase(data.user.id, nombre, email, plan);
+      }
+      return { data };
+    }
+
+    // 2. Guardar perfil en tabla profiles
+    async function guardarPerfilSupabase(id, nombre, email, plan) {
+      if (!supabaseClient) return { error: 'Supabase no inicializado' };
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .insert([
+          {
+            id: id,
+            nombre: nombre,
+            email: email,
+            plan: plan,
+            fecha_registro: new Date().toISOString()
+          }
+        ]);
+
+      if (error) {
+        console.error("Error guardando perfil:", error);
+        return { error };
+      }
+      return { data };
+    }
+
+    // 3. Guardar cálculos en tabla calculations
+    async function guardarCalculoSupabase(userId, producto, costoTotal, precioVenta, margen, iva) {
+      if (!supabaseClient) return { error: 'Supabase no inicializado' };
+      const { data, error } = await supabaseClient
+        .from('calculations')
+        .insert([
+          {
+            user_id: userId,
+            producto: producto,
+            costo_total: costoTotal,
+            precio_venta: precioVenta,
+            margen: margen,
+            iva: iva,
+            fecha_calculo: new Date().toISOString()
+          }
+        ]);
+
+      if (error) {
+        console.error("Error guardando calculo:", error);
+        return { error };
+      }
+      return { data };
+    }
+
+    // 4. Leer historial de cálculos
+    async function leerHistorialCalculosSupabase(userId) {
+      if (!supabaseClient) return { error: 'Supabase no inicializado' };
+      const { data, error } = await supabaseClient
+        .from('calculations')
+        .select('*')
+        .eq('user_id', userId)
+        .order('fecha_calculo', { ascending: false });
+
+      if (error) {
+        console.error("Error leyendo historial:", error);
+        return { error };
+      }
+      return { data };
+    }
+    // ==========================================
 
     function irInicio() {
       // Ocultar modal de checkout si está abierto
@@ -4936,7 +5028,7 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
       cargarPerfil();
     }
 
-    function goHistorial() {
+    async function goHistorial() {
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('nav-calc').style.display = 'none';
       document.getElementById('nav-info').style.display = 'none';
@@ -4944,6 +5036,37 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
       document.getElementById('nav-soporte').style.display = 'none';
       document.getElementById('nav-perfil').style.display = 'none';
       document.getElementById('nav-historial').style.display = 'block';
+
+      // Sincronizar desde Supabase
+      let currentUserId = 'anonimo';
+      const sesionRaw = localStorage.getItem('precioSmarttSesion');
+      if (sesionRaw) {
+        try {
+          const s = JSON.parse(sesionRaw);
+          if (s && s.email) currentUserId = s.email;
+        } catch(e) {}
+      }
+
+      if (window.supabase) {
+        const res = await leerHistorialCalculosSupabase(currentUserId);
+        if (!res.error && res.data) {
+          let supabaseData = res.data.map(item => ({
+             nombre: item.producto,
+             costoLote: parseFloat(item.costo_total),
+             ventaPorUnidad: parseFloat(item.precio_venta),
+             margen: parseFloat(item.margen),
+             iva: parseFloat(item.iva),
+             fecha: new Date(item.fecha_calculo).toLocaleDateString('es-BO') + ' ' + new Date(item.fecha_calculo).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
+             timestamp: new Date(item.fecha_calculo).getTime(),
+             total: parseFloat(item.precio_venta) // asumiendo que es venta total si aplica o por unidad
+          }));
+          
+          if (supabaseData.length > 0) {
+            localStorage.setItem('precioSmarttHistorialCostos', JSON.stringify(supabaseData));
+          }
+        }
+      }
+
       renderHistorial();
     }
 
@@ -5113,6 +5236,21 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
 
       historial.push(calculo);
       localStorage.setItem('precioSmarttHistorialCostos', JSON.stringify(historial));
+
+      // Guardar en Supabase también
+      let currentUserId = 'anonimo';
+      const sesionRaw = localStorage.getItem('precioSmarttSesion');
+      if (sesionRaw) {
+        try {
+          const s = JSON.parse(sesionRaw);
+          if (s && s.email) currentUserId = s.email;
+        } catch(e) {}
+      }
+      
+      guardarCalculoSupabase(currentUserId, nombre, costoLote, ventaPorUnidad, margen, iva).then(res => {
+        if (res.error) console.error('Error guardando en Supabase:', res.error);
+        else console.log('Cálculo guardado en Supabase', res.data);
+      });
 
       showToast("Cálculo guardado con éxito en el historial.", "success");
     }
