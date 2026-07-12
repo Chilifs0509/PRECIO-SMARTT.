@@ -6636,7 +6636,19 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
   <!-- =====================================================
        FIN: FOOTER EMPRESARIAL
        ===================================================== -->
+<!-- Supabase -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<script>
+const SUPABASE_URL = "https://cwxdhlsrdkqsrnezhfhz.supabase.co";
+
+const SUPABASE_PUBLIC_KEY = "sb_publishable_cq60SDx1WzOkWPWlWZSbDQ_lt8kM6DX";
+
+const supabaseClient = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_PUBLIC_KEY
+);
+</script>
 </body>
 
 </html>
