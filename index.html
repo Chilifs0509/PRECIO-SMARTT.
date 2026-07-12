@@ -3619,7 +3619,7 @@
        ========================================= */
   </style>
   <!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 
 <body>
@@ -4401,12 +4401,10 @@
       const { data, error } = await supabaseClient
         .from('profiles')
         .insert([
-          {
             id: id,
             nombre: nombre,
             email: email,
-            plan: plan,
-            fecha_registro: new Date().toISOString()
+            plan: plan
           }
         ]);
 
@@ -4429,8 +4427,7 @@
             costo_total: costoTotal,
             precio_venta: precioVenta,
             margen: margen,
-            iva: iva,
-            fecha_calculo: new Date().toISOString()
+            iva: iva
           }
         ]);
 
@@ -4448,7 +4445,7 @@
         .from('calculations')
         .select('*')
         .eq('user_id', userId)
-        .order('fecha_calculo', { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (error) {
         console.error("Error leyendo historial:", error);
@@ -5048,16 +5045,16 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
         const res = await leerHistorialCalculosSupabase(currentUserId);
         if (!res.error && res.data) {
           let supabaseData = res.data.map(item => ({
-             nombre: item.producto,
-             costoLote: parseFloat(item.costo_total),
-             ventaPorUnidad: parseFloat(item.precio_venta),
-             margen: parseFloat(item.margen),
-             iva: parseFloat(item.iva),
-             fecha: new Date(item.fecha_calculo).toLocaleDateString('es-BO') + ' ' + new Date(item.fecha_calculo).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
-             timestamp: new Date(item.fecha_calculo).getTime(),
-             total: parseFloat(item.precio_venta) // asumiendo que es venta total si aplica o por unidad
+            nombre: item.producto,
+            costoLote: parseFloat(item.costo_total),
+            ventaPorUnidad: parseFloat(item.precio_venta),
+            margen: parseFloat(item.margen),
+            iva: parseFloat(item.iva),
+            fecha: new Date(item.created_at).toLocaleDateString('es-BO') + ' ' + new Date(item.created_at).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' }),
+            timestamp: new Date(item.created_at).getTime(),
+            total: parseFloat(item.precio_venta) // asumiendo que es venta total si aplica o por unidad
           }));
-          
+
           if (supabaseData.length > 0) {
             localStorage.setItem('precioSmarttHistorialCostos', JSON.stringify(supabaseData));
           }
@@ -5144,6 +5141,18 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
 
       localStorage.setItem('precioSmarttPerfilUsuario', JSON.stringify(perfilObj));
       deshabilitarCamposPerfil(true);
+      
+      // Guardar en Supabase también
+      let currentUserId = localStorage.getItem('precioSmartt_uuid');
+      if (!currentUserId) {
+        currentUserId = crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-0000-0000-000000000000';
+        localStorage.setItem('precioSmartt_uuid', currentUserId);
+      }
+      guardarPerfilSupabase(currentUserId, nombre, email, 'Free').then(res => {
+         if (res.error) console.error('Error guardando perfil en Supabase:', res.error);
+         else console.log('Perfil guardado en Supabase', res.data);
+      });
+
       showToast("Perfil guardado con éxito.", "success");
     }
 
@@ -5240,7 +5249,7 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
         currentUserId = crypto.randomUUID ? crypto.randomUUID() : '00000000-0000-0000-0000-000000000000';
         localStorage.setItem('precioSmartt_uuid', currentUserId);
       }
-      
+
       guardarCalculoSupabase(currentUserId, nombre, costoLote, ventaPorUnidad, margen, iva).then(res => {
         if (res.error) console.error('Error guardando en Supabase:', res.error);
         else console.log('Cálculo guardado en Supabase', res.data);
@@ -6768,19 +6777,7 @@ Escribe libremente tu duda utilizando términos relacionados para que pueda brin
   <!-- =====================================================
        FIN: FOOTER EMPRESARIAL
        ===================================================== -->
-<!-- Supabase -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-<script>
-const SUPABASE_URL = "https://cwxdhlsrdkqsrnezhfhz.supabase.co";
-
-const SUPABASE_PUBLIC_KEY = "sb_publishable_cq60SDx1WzOkWPWlWZSbDQ_lt8kM6DX";
-
-const supabaseClient = supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_PUBLIC_KEY
-);
-</script>
+  <!-- Supabase -->
 </body>
 
 </html>
